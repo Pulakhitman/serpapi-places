@@ -659,11 +659,46 @@ button {
   gap: 13px;
 }
 
+.limit-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.limit-choices__option {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.limit-choices__option.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+
+.limit-choices__option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .search-panel__heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.search-panel__heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .search-panel__heading h2 {
@@ -876,8 +911,13 @@ button {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 3px;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 8px;
+  padding: 10px 0 4px;
   border-top: 1px solid var(--line);
+  background: var(--panel);
 }
 
 /* ---------- Badges & feedback ---------- */
@@ -1451,8 +1491,11 @@ button {
   z-index: 900;
   top: 12px;
   left: 12px;
+  max-width: calc(100% - 24px);
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
   gap: 4px;
   padding: 5px 6px;
   border: 1px solid var(--line);
@@ -1713,6 +1756,11 @@ button {
 
 .details-panel:focus {
   outline: none;
+}
+
+.details-panel .icon-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .details-panel__header {
@@ -3507,13 +3555,9 @@ button {
       justify-content: flex-start;
       flex-wrap: nowrap;
       overflow-x: auto;
-      padding-bottom: 2px;
-      scrollbar-width: none;
+      padding-bottom: 6px;
+      scrollbar-width: thin;
       -webkit-overflow-scrolling: touch;
-    }
-
-    .topbar__nav::-webkit-scrollbar {
-      display: none;
     }
 
     .topbar__nav > * {
@@ -3522,7 +3566,8 @@ button {
   }
 
   .topbar__user {
-    display: none;
+    display: inline;
+    max-width: 88px;
   }
 
   .view-switch {
@@ -3572,8 +3617,9 @@ button {
   .map-toolbar {
     top: 8px;
     left: 8px;
-    right: 8px;
-    justify-content: space-between;
+    right: auto;
+    max-width: calc(100% - 16px);
+    justify-content: flex-start;
   }
 
   .map-hint {
@@ -3682,6 +3728,7 @@ button {
   }
 
   .login__panel {
+    order: -1;
     padding: 16px 14px 32px;
     align-items: flex-start;
   }
@@ -3734,6 +3781,13 @@ button {
 
   .hours-chart__row {
     grid-template-columns: 66px minmax(50px, 1fr) minmax(70px, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .hours-chart__row {
+    grid-template-columns: 1fr;
+    gap: 4px;
   }
 }
 

@@ -113,6 +113,9 @@ export function ResultsPanel({
   const finished = run.status === "completed" || run.status === "partial";
   const osmCount = run.counts.osm;
   const serpCount = run.counts.serpapi;
+  const loadedOsm = places.filter((place) => place.source === "osm").length;
+  const loadedSerp = places.filter((place) => place.source === "serpapi").length;
+  const sourceErrors = run.sources.filter((summary) => summary.error);
 
   return (
     <section className="results" aria-labelledby="results-heading">
@@ -155,38 +158,25 @@ export function ResultsPanel({
       {run.status === "failed" ? (
         <div className="callout callout--error" role="alert">
           <strong>This run failed.</strong>
-          <p>Check the source errors below, then adjust the area or source settings and try again.</p>
+          <p>Adjust the area or source settings and try again.</p>
           {run.errors.length > 0 ? (
             <ul>{run.errors.map((error, index) => <li key={`${error.source}-${error.code}-${index}`}>{error.source === "system" ? "System" : sourceLabel(error.source)}: {error.message}</li>)}</ul>
+          ) : null}
+          {sourceErrors.length > 0 ? (
+            <ul>
+              {sourceErrors.map((summary) => (
+                <li key={summary.source}><strong>{sourceLabel(summary.source)}:</strong> {summary.error}</li>
+              ))}
+            </ul>
           ) : null}
         </div>
       ) : null}
 
       {finished ? (
         <>
-          <div className="summary-grid" aria-label="Run summary">
-            <div className="summary-card">
-              <span className="summary-card__label">Places kept</span>
-              <strong>{run.counts.total}</strong>
-            </div>
-            <div className="summary-card">
-              <span className="summary-card__label">OSM</span>
-              <strong>{osmCount}</strong>
-            </div>
-            <div className="summary-card">
-              <span className="summary-card__label">SerpApi</span>
-              <strong>{serpCount}</strong>
-            </div>
-            <div className="summary-card">
-              <span className="summary-card__label">Duplicates</span>
-              <strong>{run.counts.duplicates}</strong>
-            </div>
-            <div className="summary-card">
-              <span className="summary-card__label">SerpApi requests</span>
-              <strong>{run.requests.serpapi}</strong>
-            </div>
-          </div>
-
+          <p className="results__subtitle">
+            {osmCount} OSM kept · {serpCount} SerpApi kept · {run.counts.duplicates} duplicates · {run.requests.serpapi} SerpApi requests
+          </p>
           <div className="run-meta">
             <Badge tone={run.coverage === "within_limits" ? "ok" : run.coverage === "failed" ? "error" : "warn"}>
               {coverageLabel(run.coverage)}
@@ -201,6 +191,28 @@ export function ResultsPanel({
           {run.sources.length > 0 ? (
             <details className="source-summary">
               <summary>Source details and provenance</summary>
+              <div className="summary-grid" aria-label="Run summary">
+                <div className="summary-card">
+                  <span className="summary-card__label">Places kept</span>
+                  <strong>{run.counts.total}</strong>
+                </div>
+                <div className="summary-card">
+                  <span className="summary-card__label">OSM</span>
+                  <strong>{osmCount}</strong>
+                </div>
+                <div className="summary-card">
+                  <span className="summary-card__label">SerpApi</span>
+                  <strong>{serpCount}</strong>
+                </div>
+                <div className="summary-card">
+                  <span className="summary-card__label">Duplicates</span>
+                  <strong>{run.counts.duplicates}</strong>
+                </div>
+                <div className="summary-card">
+                  <span className="summary-card__label">SerpApi requests</span>
+                  <strong>{run.requests.serpapi}</strong>
+                </div>
+              </div>
               <div className="table-scroll" role="region" aria-label="Per-source request and result counts" tabIndex={0}>
                 <table>
                   <caption className="visually-hidden">Per-source request and result counts</caption>
@@ -331,8 +343,8 @@ export function ResultsPanel({
               {(
                 [
                   ["all", `All ${places.length}`],
-                  ["osm", `OSM ${osmCount}`],
-                  ["serpapi", `SerpApi ${serpCount}`],
+                  ["osm", `OSM ${loadedOsm}`],
+                  ["serpapi", `SerpApi ${loadedSerp}`],
                 ] as Array<[SourceFilter, string]>
               ).map(([value, label]) => (
                 <button
@@ -453,13 +465,6 @@ export function ResultsPanel({
                       aria-label={place.saved ? `Remove ${place.name} from saved places` : `Save ${place.name}`}
                     >
                       {place.saved ? "Saved ✓" : "Save"}
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--tiny button--ghost"
-                      onClick={() => onSelectPlace(place.id)}
-                    >
-                      Details
                     </button>
                   </div>
                 </article>

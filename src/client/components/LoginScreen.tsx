@@ -9,6 +9,7 @@ interface LoginScreenProps {
 export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
   const [displayName, setDisplayName] = useState(() => localStorage.getItem("pd.displayName") ?? "");
   const [accessKey, setAccessKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<PublicStatus | null>(null);
@@ -93,15 +94,25 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
           </div>
           <div className="field">
             <label htmlFor="login-key">Access key</label>
-            <input
-              id="login-key"
-              name="accessKey"
-              type="password"
-              autoComplete="current-password"
-              value={accessKey}
-              onChange={(event) => setAccessKey(event.target.value)}
-              required
-            />
+            <div className="inline-control">
+              <input
+                id="login-key"
+                name="accessKey"
+                type={showKey ? "text" : "password"}
+                autoComplete="current-password"
+                value={accessKey}
+                onChange={(event) => setAccessKey(event.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="button button--ghost button--small"
+                onClick={() => setShowKey((current) => !current)}
+                aria-pressed={showKey}
+              >
+                {showKey ? "Hide" : "Show"}
+              </button>
+            </div>
           </div>
           {error ? (
             <p className="form-error" role="alert">

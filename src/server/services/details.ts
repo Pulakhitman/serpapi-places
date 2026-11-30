@@ -169,6 +169,10 @@ export async function loadReviews(sourceRecordId: string): Promise<StoredReviewP
     (max, row) => (!max || row.fetched_at > max ? row.fetched_at : max),
     null,
   );
+  const cursor = await one<{ review_page: number | null; review_next_token: string | null }>(
+    "SELECT review_page, review_next_token FROM source_place_records WHERE id = $1",
+    [sourceRecordId],
+  );
   return {
     reviews: rows.rows.map((row) => ({
       id: row.id,
@@ -179,9 +183,9 @@ export async function loadReviews(sourceRecordId: string): Promise<StoredReviewP
       likes: row.likes,
       fetchedAt: row.fetched_at.toISOString(),
     })),
-    page: Math.max(1, ...rows.rows.map((row) => row.page)),
-    hasNext: false,
-    nextPageToken: null,
+    page: cursor?.review_page ?? Math.max(1, ...rows.rows.map((row) => row.page)),
+    hasNext: Boolean(cursor?.review_next_token),
+    nextPageToken: cursor?.review_next_token ?? null,
     fetchedAt: latest?.toISOString() ?? null,
     reviewsEnabled: true,
   };
@@ -320,6 +324,12 @@ export async function fetchReviews(
           [history.id, result.reviews.length],
         );
       }
+      await client.query(
+        `UPDATE source_place_records
+           SET review_page = $2, review_next_token = $3
+         WHERE id = $1`,
+        [sourceRecordId, page, result.hasNext ? result.nextPageToken : null],
+      );
     });
     await audit({
       actor,

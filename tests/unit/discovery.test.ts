@@ -8,6 +8,7 @@ vi.mock("../../src/server/services/usage.js", () => ({
   getUsage: vi.fn().mockResolvedValue({ day: { remaining: 100 }, month: { remaining: 250 } }),
 }));
 
+import { getSettings } from "../../src/server/services/usage.js";
 import { buildDiscoveryEstimate } from "../../src/server/services/discovery.js";
 
 const criteria: SearchCriteria = {
@@ -24,5 +25,11 @@ describe("buildDiscoveryEstimate", () => {
     expect(estimate.serpapiRequests).toBe(6);
     expect(estimate.estimatedCostUsd).toBeCloseTo(0.09);
     expect(estimate.withinBudget).toBe(true);
+  });
+
+  it("applies a saved page limit above 6", async () => {
+    vi.mocked(getSettings).mockResolvedValueOnce({ serpapiPriceUsd: 0.015, serpapiMaxPages: 10 } as never);
+    const estimate = await buildDiscoveryEstimate(criteria, appConfig);
+    expect(estimate.serpapiRequests).toBe(10);
   });
 });

@@ -101,6 +101,8 @@ export function App() {
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [maxPagesPerRun, setMaxPagesPerRun] = useState(6);
   const [criteria, setCriteria] = useState<SearchCriteria>(() => loadStoredCriteria());
+  const criteriaRef = useRef(criteria);
+  criteriaRef.current = criteria;
   const [runs, setRuns] = useState<SearchRun[]>([]);
   const [activeRun, setActiveRun] = useState<SearchRun | null>(null);
   const [places, setPlaces] = useState<Place[]>([]);
@@ -424,6 +426,7 @@ export function App() {
   }, []);
 
   const startSearch = async () => {
+    const criteria = criteriaRef.current;
     if (!status || submittingRef.current) return;
     if (criteria.plan === "import" && importRefs.length === 0) {
       notify("error", "Parse at least one place reference first.");
@@ -566,6 +569,15 @@ export function App() {
     }
   };
 
+  const revealMapForArea = () => {
+    if (isMobileViewport() && mobileView === "list") {
+      setMobileView("map");
+      notify("info", "Pan to the area you want, then press Use this view.");
+      return;
+    }
+    useMapView();
+  };
+
   const useMapView = () => {
     if (!viewportBounds) {
       notify("info", "Move the map first, then use the current view.");
@@ -615,6 +627,10 @@ export function App() {
       boundary: null,
     }));
     setSelectedPlaceId(null);
+    if (isMobileViewport()) {
+      setMobileView("list");
+      setSearchCollapsed(false);
+    }
     notify("info", `Search center set to ${place.name}. Adjust the radius, then run the search.`);
   };
 
@@ -684,14 +700,14 @@ export function App() {
           </span>
           <div>
             <h1 className="topbar__title">Places Discovery</h1>
-            <span className="topbar__sub">OSM + SerpApi research</span>
+            <span className="topbar__sub">Search maps, save places, export research</span>
           </div>
         </div>
         <div className="topbar__usage" aria-label="SerpApi usage">
           {status ? (
             <button type="button" className="usage-pill" onClick={() => setSettingsOpen(true)}>
-              SerpApi {status.usage.month.used}/{status.usage.month.limit}
-              <span>{formatUsd(status.usage.estimatedCostUsd)} this month</span>
+              {status.usage.month.used}/{status.usage.month.limit} this month
+              <span>{status.usage.day.used}/{status.usage.day.limit} today</span>
             </button>
           ) : null}
         </div>
@@ -800,6 +816,7 @@ export function App() {
                 criteria={criteria}
                 onChange={(next) => {
                   criteriaRevision.current += 1;
+                  criteriaRef.current = next;
                   setCriteria(next);
                   if (next.plan !== "tiled") setConfirmationEstimate(null);
                 }}
@@ -823,11 +840,11 @@ export function App() {
                 estimateLoading={estimateLoading}
                 onOpenSettings={() => setSettingsOpen(true)}
                 onUseMapView={useMapView}
+                onRevealMap={revealMapForArea}
                 onFitResults={fitResults}
                 onFocusGeography={({ center, level }) => {
                   geographyFocusToken.current += 1;
                   setGeographyFocus({ center, level, token: geographyFocusToken.current });
-                  if (isMobileViewport()) setMobileView("map");
                 }}
                 hasResults={places.length > 0}
                 onSaveSearch={() => setSaveSearchOpen(true)}
@@ -889,6 +906,7 @@ export function App() {
             outsideHiddenCount={hiddenOutsideCount}
             onShowOutside={() => setShowOutside(true)}
             loading={loadingPlaces}
+            searching={Boolean(activeRun && (activeRun.status === "queued" || activeRun.status === "running"))}
             onSelect={(id) => setSelectedPlaceId(id)}
             onMapClick={handleMapClick}
             onViewport={setViewportBounds}

@@ -43,7 +43,7 @@ export async function createSearchRun(
   const settings = await getSettings(appConfig);
   const maxPages = criteria.plan === "tiled"
     ? Math.max(1, Math.min(criteria.tiling?.maxPagesPerTile ?? 1, appConfig.limits.maxPagesPerTile, 5))
-    : Math.max(1, Math.min(settings.serpapiMaxPages, appConfig.limits.maxPagesHard, 6));
+    : Math.max(1, Math.min(settings.serpapiMaxPages, appConfig.limits.maxPagesHard));
   const maxResults = Math.max(20, Math.min(settings.serpapiMaxResults, appConfig.limits.maxResultsPerSource));
 
   const result = await transaction(async (client) => {

@@ -40,6 +40,12 @@ interface LibraryModalProps {
   onExportPlaces: (savedPlaceIds: string[]) => void;
 }
 
+function duplicateStateLabel(state: string): string {
+  if (state === "approved") return "Approved";
+  if (state === "rejected") return "Rejected";
+  return "Needs review";
+}
+
 function criteriaSummary(criteria: SearchCriteria): string {
   return [
     criteria.keyword || criteria.category,
@@ -394,6 +400,7 @@ export function LibraryModal({
   };
 
   const allVisibleSelected = filteredPlaces.length > 0 && filteredPlaces.every((item) => selected.has(item.id));
+  const filterNarrowed = textFilter.trim().length > 0 || collectionFilter.length > 0;
 
   return (
     <Modal
@@ -418,7 +425,11 @@ export function LibraryModal({
             {entry.label}
             {entry.id === "places" ? <span className="tab__count">{places.length}</span> : null}
             {entry.id === "searches" ? <span className="tab__count">{searches.length}</span> : null}
-            {entry.id === "duplicates" ? <span className="tab__count">{duplicates.length}</span> : null}
+            {entry.id === "duplicates" ? (
+              <span className="tab__count" title={duplicateStateLabel(duplicateState)}>
+                {duplicates.length}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -456,7 +467,7 @@ export function LibraryModal({
                   <label className="field field--inline">
                     <span>Collection</span>
                     <select value={collectionFilter} onChange={(event) => setCollectionFilter(event.target.value)}>
-                      <option value="">All collections</option>
+                      <option value="">Any collection</option>
                       {collections.map((collection) => (
                         <option key={collection.id} value={collection.id}>
                           {collection.name}
@@ -488,19 +499,20 @@ export function LibraryModal({
                   </button>
                   {removeMenuOpen ? (
                     <div className="menu" role="menu" aria-label="Remove saved places">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="menu__item"
-                        onClick={() => {
-                          setConfirmClear("filtered");
-                          setRemoveMenuOpen(false);
-                        }}
-                        disabled={filteredPlaces.length === 0}
-                      >
-                        Remove filtered ({filteredPlaces.length})
-                        {textFilter.trim() ? null : <span className="menu__hint"> all places match</span>}
-                      </button>
+                      {filterNarrowed ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="menu__item"
+                          onClick={() => {
+                            setConfirmClear("filtered");
+                            setRemoveMenuOpen(false);
+                          }}
+                          disabled={filteredPlaces.length === 0}
+                        >
+                          Remove filtered ({filteredPlaces.length})
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         role="menuitem"
@@ -520,8 +532,8 @@ export function LibraryModal({
               {confirmClear ? (
                 <div className="bulk-bar bulk-bar--danger" role="alertdialog" aria-label="Confirm removal">
                   <strong>
-                    Remove {confirmClear === "filtered" ? `the ${filteredPlaces.length} filtered` : `all ${places.length}`} saved
-                    place{places.length === 1 ? "" : "s"}?
+                    Remove {confirmClear === "filtered" ? filteredPlaces.length : places.length} saved{" "}
+                    place{(confirmClear === "filtered" ? filteredPlaces.length : places.length) === 1 ? "" : "s"}?
                   </strong>
                   <span className="field__hint">This cannot be undone.</span>
                   <label className="check-inline">
@@ -988,7 +1000,15 @@ export function LibraryModal({
               <Spinner label="Loading duplicate matches" /> Loading matches…
             </div>
           ) : duplicates.length === 0 ? (
-            <EmptyState title={`No ${duplicateState} matches`}>
+            <EmptyState
+              title={
+                duplicateState === "approved"
+                  ? "No approved matches"
+                  : duplicateState === "rejected"
+                    ? "No rejected matches"
+                    : "No matches need review"
+              }
+            >
               <p>
                 Cross-source duplicates are detected conservatively by name, address, category, and proximity. No
                 source records are merged automatically.
@@ -1001,7 +1021,7 @@ export function LibraryModal({
                   <div className="duplicate-item__head">
                     <strong>Match score {(candidate.score * 100).toFixed(0)}%</strong>
                     <Badge tone={candidate.state === "approved" ? "ok" : candidate.state === "rejected" ? "error" : "warn"}>
-                      {candidate.state}
+                      {duplicateStateLabel(candidate.state)}
                     </Badge>
                   </div>
                   <div className="duplicate-pair">
@@ -1015,7 +1035,11 @@ export function LibraryModal({
                     ))}
                   </div>
                   <p className="field__hint">
-                    Name similarity {String(candidate.signals.nameSimilarity ?? "—")} · distance{" "}
+                    Name similarity{" "}
+                    {typeof candidate.signals.nameSimilarity === "number"
+                      ? `${Math.round(candidate.signals.nameSimilarity * 100)}%`
+                      : "—"}{" "}
+                    · distance{" "}
                     {typeof candidate.signals.distanceMeters === "number"
                       ? `${Math.round(candidate.signals.distanceMeters)} m`
                       : "—"}{" "}

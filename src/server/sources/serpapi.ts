@@ -27,6 +27,19 @@ function asString(value: unknown): string | null {
   return null;
 }
 
+function reviewNextToken(pagination: JsonRecord | null): string | null {
+  const direct = asString(pagination?.next_page_token);
+  if (direct) return direct;
+  const nextUrl = asString(pagination?.next);
+  if (!nextUrl) return null;
+  try {
+    return new URL(nextUrl).searchParams.get("next_page_token");
+  } catch {
+    const match = /[?&]next_page_token=([^&]+)/.exec(nextUrl);
+    return match?.[1] ? decodeURIComponent(match[1]) : null;
+  }
+}
+
 function asNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
@@ -453,6 +466,10 @@ export async function getSerpApiReviews(
   const params = new URLSearchParams({ engine: "google_maps_reviews", hl: appConfig.serpapi.hl });
   if (dataId) params.set("data_id", dataId);
   else if (placeId) params.set("place_id", placeId);
+  // qualityScore, the provider default, usually stops near 100 reviews.
+  // newestFirst is the sort SerpApi documents for walking the full set.
+  params.set("sort_by", "newestFirst");
+  params.set("num", "20");
   if (nextPageToken) params.set("next_page_token", nextPageToken);
   const url = new URL(appConfig.serpapi.baseUrl);
   for (const [key, value] of params.entries()) url.searchParams.set(key, value);
@@ -488,10 +505,12 @@ export async function getSerpApiReviews(
     return { reviewKey, authorName, rating, dateText, snippet, likes };
   });
   const pagination = asRecord(data.serpapi_pagination);
+  const returnedToken = reviewNextToken(pagination);
+  const hasNext = Boolean(returnedToken) || Boolean(pagination?.next);
   return {
     reviews,
-    hasNext: Boolean(pagination?.next) || Boolean(pagination?.next_page_token),
-    nextPageToken: asString(pagination?.next_page_token),
+    hasNext,
+    nextPageToken: returnedToken,
     sanitizedParams: {
       engine: "google_maps_reviews",
       page,

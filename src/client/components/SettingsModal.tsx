@@ -11,6 +11,8 @@ interface SettingsModalProps {
   onNotify: (kind: "info" | "success" | "error", message: string) => void;
 }
 
+const DAILY_LIMIT_OPTIONS = [50, 100, 250, 500, 1000];
+
 function credentialStatusLabel(credential: SerpApiCredentialState): string {
   switch (credential.status) {
     case "valid":
@@ -248,6 +250,11 @@ export function SettingsModal({ onClose, onSaved, onNotify }: SettingsModalProps
                 placeholder="Paste a key from serpapi.com/manage-api-key"
                 value={keyInput}
                 onChange={(event) => setKeyInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  void saveKey();
+                }}
               />
               <p className="field__hint">
                 Saving verifies the key with SerpApi before storing it encrypted. The browser never receives the stored
@@ -278,7 +285,7 @@ export function SettingsModal({ onClose, onSaved, onNotify }: SettingsModalProps
                   onClick={() => void clearKey()}
                   disabled={keyBusy !== null}
                 >
-                  {keyBusy === "clear" ? "Removing…" : "Revert to environment"}
+                  {keyBusy === "clear" ? "Removing…" : "Remove saved key"}
                 </button>
               ) : null}
             </div>
@@ -342,7 +349,21 @@ export function SettingsModal({ onClose, onSaved, onNotify }: SettingsModalProps
                 <p className="field__hint">Hard cap {payload.hardLimits.monthly}</p>
               </div>
               <div className="field">
-                <label htmlFor="daily-limit">Daily requests</label>
+                <label id="daily-limit-label" htmlFor="daily-limit">Daily requests</label>
+                <div className="limit-choices" role="group" aria-labelledby="daily-limit-label">
+                  {DAILY_LIMIT_OPTIONS.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      className={`limit-choices__option${form.serpapiDailyLimit === option ? " is-selected" : ""}`}
+                      disabled={option > payload.hardLimits.daily}
+                      aria-pressed={form.serpapiDailyLimit === option}
+                      onClick={() => update("serpapiDailyLimit", option)}
+                    >
+                      {option.toLocaleString()}
+                    </button>
+                  ))}
+                </div>
                 <input
                   id="daily-limit"
                   type="number"
@@ -352,7 +373,7 @@ export function SettingsModal({ onClose, onSaved, onNotify }: SettingsModalProps
                   value={form.serpapiDailyLimit}
                   onChange={(event) => update("serpapiDailyLimit", Number(event.target.value))}
                 />
-                <p className="field__hint">Hard cap {payload.hardLimits.daily}</p>
+                <p className="field__hint">Presets are requests per day. You can also type a number up to {payload.hardLimits.daily.toLocaleString()}.</p>
               </div>
               <div className="field">
                 <label htmlFor="max-pages">Pages per run</label>
@@ -398,6 +419,19 @@ export function SettingsModal({ onClose, onSaved, onNotify }: SettingsModalProps
               Last updated {formatDateTime(payload.settings.updatedAt)}
               {payload.settings.updatedBy ? ` by ${payload.settings.updatedBy}` : ""}.
             </p>
+            {error ? (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <div className="modal-actions">
+              <button type="button" className="button button--ghost" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="submit" className="button button--primary" disabled={busy}>
+                {busy ? "Saving…" : "Save settings"}
+              </button>
+            </div>
           </section>
 
           <section className="settings-section" aria-labelledby="policy-heading">
@@ -439,21 +473,6 @@ export function SettingsModal({ onClose, onSaved, onNotify }: SettingsModalProps
               SerpApi key itself never leaves the server.
             </p>
           </section>
-
-          {error ? (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          <div className="modal-actions">
-            <button type="button" className="button button--ghost" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="button button--primary" disabled={busy}>
-              {busy ? "Saving…" : "Save settings"}
-            </button>
-          </div>
         </form>
       )}
     </Modal>

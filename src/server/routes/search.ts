@@ -21,7 +21,7 @@ const createRunSchema = z.object({
 }).strict();
 
 const reviewsSchema = z.object({
-  page: z.number().int().min(1).max(20).default(1),
+  page: z.number().int().min(1).max(40).default(1),
   nextPageToken: z.string().max(4000).nullable().optional(),
 });
 

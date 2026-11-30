@@ -129,7 +129,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       maxResultsPerSource: int(env.MAX_RESULTS_PER_SOURCE, 500, "MAX_RESULTS_PER_SOURCE"),
       maxPagesHard: int(env.SERPAPI_MAX_PAGES_HARD, 10, "SERPAPI_MAX_PAGES_HARD"),
       monthlyHardLimit: int(env.SERPAPI_MONTHLY_HARD_LIMIT, 1000, "SERPAPI_MONTHLY_HARD_LIMIT"),
-      dailyHardLimit: int(env.SERPAPI_DAILY_HARD_LIMIT, 100, "SERPAPI_DAILY_HARD_LIMIT"),
+      dailyHardLimit: int(env.SERPAPI_DAILY_HARD_LIMIT, 1000, "SERPAPI_DAILY_HARD_LIMIT"),
       maxSavedSearches: int(env.MAX_SAVED_SEARCHES, 100, "MAX_SAVED_SEARCHES"),
       maxCollections: int(env.MAX_COLLECTIONS, 50, "MAX_COLLECTIONS"),
       maxExportRows: int(env.MAX_EXPORT_ROWS, 50000, "MAX_EXPORT_ROWS"),

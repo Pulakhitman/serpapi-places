@@ -21,6 +21,7 @@ interface MapViewProps {
   outsideHiddenCount?: number;
   onShowOutside?: () => void;
   loading?: boolean;
+  searching?: boolean;
   center: Coordinates | null;
   radiusMeters: number;
   mode: SearchMode;
@@ -117,6 +118,7 @@ export function MapView({
   outsideHiddenCount = 0,
   onShowOutside,
   loading = false,
+  searching = false,
   center,
   radiusMeters,
   mode,
@@ -486,20 +488,27 @@ export function MapView({
   return (
     <div className="map-wrap">
       <div ref={containerRef} className="map-canvas" role="application" aria-label="Places map" />
-      {places.length === 0 ? (
+      {places.length === 0 && mode === "radius" && !loading && !searching && outsideHiddenCount === 0 ? (
+        <p className="map-hint">Click the map to place the search center, then run the search.</p>
+      ) : null}
+      {places.length === 0 && !(mode === "radius" && !loading && !searching && outsideHiddenCount === 0) ? (
         <div className="map-placeholder" role="status">
           <span className="map-placeholder__icon" aria-hidden="true">
             <MapPinIcon size={26} />
           </span>
           <strong>
-            {loading
+            {searching
+              ? "Searching sources…"
+              : loading
               ? "Loading places…"
               : outsideHiddenCount > 0
                 ? "All loaded places are outside the selected area"
                 : "No places to plot yet"}
           </strong>
           <p>
-            {loading
+            {searching
+              ? "Pins appear when the run finishes. You can leave this tab open."
+              : loading
               ? "Results will appear on the map as soon as the run finishes."
               : outsideHiddenCount > 0
                 ? `${outsideHiddenCount} loaded place${outsideHiddenCount === 1 ? "" : "s"} fall outside the area you selected. They are kept in the run and only hidden from this view.`
@@ -520,7 +529,7 @@ export function MapView({
             onChange={(event) => onLayersChange({ ...layers, osm: event.target.checked })}
           />
           <span className="layer-dot layer-dot--osm" aria-hidden="true" />
-          OSM <span className="layer-count">{places.filter((place) => place.source === "osm").length}</span>
+          OSM <span className="layer-count" title="Places currently on the map">{places.filter((place) => place.source === "osm").length} on map</span>
         </label>
         <label className="layer-toggle">
           <input
@@ -529,7 +538,7 @@ export function MapView({
             onChange={(event) => onLayersChange({ ...layers, serpapi: event.target.checked })}
           />
           <span className="layer-dot layer-dot--serpapi" aria-hidden="true" />
-          SerpApi <span className="layer-count">{places.filter((place) => place.source === "serpapi").length}</span>
+          SerpApi <span className="layer-count" title="Places currently on the map">{places.filter((place) => place.source === "serpapi").length} on map</span>
         </label>
         <button type="button" className="map-toolbar__button" onClick={fitNow} aria-label="Fit loaded places on map">
           Fit

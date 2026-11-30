@@ -24,6 +24,8 @@ interface SearchPanelProps {
   onParseImports: () => void;
   onOpenSettings: () => void;
   onUseMapView: () => void;
+  /** Shown when the map is hidden and a rectangle still needs to be chosen. */
+  onRevealMap?: () => void;
   onFitResults: () => void;
   onFocusGeography: (location: { center: SearchCriteria["center"]; level: "country" | "region" | "county" | "city" }) => void;
   hasResults: boolean;
@@ -63,6 +65,7 @@ export function SearchPanel({
   onParseImports,
   onOpenSettings,
   onUseMapView,
+  onRevealMap = onUseMapView,
   onFitResults,
   onFocusGeography,
   hasResults,
@@ -350,9 +353,15 @@ export function SearchPanel({
     setRadiusDraft(Math.min(maxRadiusKm, Math.max(0.1, km)).toFixed(1));
   };
 
-  const [gridColumns, setGridColumns] = useState(2);
-  const [gridRows, setGridRows] = useState(2);
-  const [pagesPerTile, setPagesPerTile] = useState(1);
+  const [gridColumns, setGridColumns] = useState(criteria.tiling?.columns ?? 2);
+  const [gridRows, setGridRows] = useState(criteria.tiling?.rows ?? 2);
+  const [pagesPerTile, setPagesPerTile] = useState(criteria.tiling?.maxPagesPerTile ?? 1);
+  useEffect(() => {
+    if (!criteria.tiling) return;
+    setGridColumns(criteria.tiling.columns);
+    setGridRows(criteria.tiling.rows);
+    setPagesPerTile(criteria.tiling.maxPagesPerTile);
+  }, [criteria.tiling]);
   const importMode = criteria.plan === "import";
   const tiledMode = criteria.plan === "tiled";
   const setPlan = (plan: NonNullable<SearchCriteria["plan"]>) => {
@@ -410,6 +419,15 @@ export function SearchPanel({
         : criteria.mode === "boundary"
           ? Boolean(boundaryTarget) && !geographyLoading && (Boolean(boundaryTarget?.center) || !criteria.center && !boundaryTarget?.bounds)
           : Boolean(criteria.bounds));
+  const runLabel = running
+    ? "Search running…"
+    : estimateLoading
+      ? "Estimating requests…"
+      : tiledMode
+        ? "Review and queue tiles"
+        : importMode
+          ? "Import places"
+          : "Run search";
   const monthPercent = usage ? percent(usage.month.used, usage.month.limit) : 0;
   const dayPercent = usage ? percent(usage.day.used, usage.day.limit) : 0;
   const serpapiSelected = criteria.sources.includes("serpapi");
@@ -428,14 +446,31 @@ export function SearchPanel({
       aria-labelledby="search-heading"
       onSubmit={(event) => {
         event.preventDefault();
+        const typed = Number(radiusDraft);
+        const km = Number.isFinite(typed) && radiusDraft.trim() ? typed : criteria.radiusMeters / 1000;
+        const radiusMeters = Math.min(maxRadiusMeters, Math.max(100, Math.round(km * 1000)));
+        if (criteria.mode === "radius" && radiusMeters !== criteria.radiusMeters) {
+          onChange({ ...criteria, radiusMeters, mode: "radius", bounds: null, boundary: null });
+        }
+        setRadiusDraft((radiusMeters / 1000).toFixed(1));
         if (canRun) onRun();
       }}
     >
       <div className="search-panel__heading">
-        <h2 id="search-heading">Find places</h2>
-        <span className="search-panel__count">
-          {criteria.sources.length} source{criteria.sources.length === 1 ? "" : "s"}
-        </span>
+        <div>
+          <h2 id="search-heading">Find places</h2>
+          <span className="search-panel__count">
+            {criteria.sources.length} source{criteria.sources.length === 1 ? "" : "s"}
+          </span>
+        </div>
+        <button
+          type="submit"
+          className="button button--primary button--small"
+          disabled={!canRun}
+          aria-label={runLabel === "Run search" ? "Run this search" : undefined}
+        >
+          {runLabel}
+        </button>
       </div>
 
       <div className="field-grid">
@@ -525,6 +560,9 @@ export function SearchPanel({
           <button type="button" disabled={!criteria.bounds} className={tiledMode ? "segmented__option is-active" : "segmented__option"} aria-pressed={tiledMode} onClick={() => setPlan("tiled")}>Tiled</button>
           <button type="button" className={importMode ? "segmented__option is-active" : "segmented__option"} aria-pressed={importMode} onClick={() => setPlan("import")}>Import places</button>
         </div>
+        {!criteria.bounds && !importMode ? (
+          <p className="field__hint">Choose Map rectangle and select the current view before using a tiled search.</p>
+        ) : null}
         {tiledMode ? (
           <div className="area-control">
             <p className="field__hint">Tiled SerpApi discovery samples a rectangle cell by cell. Every tile is a separately queued run with a budget check; it is not exhaustive coverage.</p>
@@ -592,7 +630,7 @@ export function SearchPanel({
             aria-pressed={criteria.mode === "area"}
             onClick={() => {
               if (!criteria.bounds) {
-                onUseMapView();
+                onRevealMap();
               } else {
                 setMode("area");
               }
@@ -776,8 +814,10 @@ export function SearchPanel({
       ) : null}
 
       <div className="search-actions">
+        {missingQuery ? <p className="field__hint">Add a keyword or choose a category to search.</p> : null}
+        {importMode && importRefs.length === 0 ? <p className="field__hint">Parse one or more references before starting the import.</p> : null}
         <button type="submit" className="button button--primary button--wide" disabled={!canRun}>
-          {running ? "Search running…" : estimateLoading ? "Estimating requests…" : tiledMode ? "Review and queue tiles" : importMode ? "Import places" : "Run search"}
+          {runLabel}
         </button>
         <div className="button-row">
           <button type="button" className="button button--secondary button--small" onClick={onSaveSearch}>
@@ -792,8 +832,6 @@ export function SearchPanel({
             Fit results
           </button>
         </div>
-        {missingQuery ? <p className="field__hint">Add a keyword or choose a category to search.</p> : null}
-        {importMode && importRefs.length === 0 ? <p className="field__hint">Parse one or more references before starting the import.</p> : null}
       </div>
     </form>
   );

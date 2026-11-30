@@ -73,7 +73,7 @@ export async function buildDiscoveryEstimate(
     serpapiRequests = serializedSerp ? (criteria.importRefs ?? []).length : 0;
     warnings.push("Each imported place reference costs one SerpApi details request. Places without usable coordinates are skipped.");
   } else if (serializedSerp) {
-    serpapiRequests = Math.min(Math.max(1, settings.serpapiMaxPages), appConfig.limits.maxPagesHard, 6);
+    serpapiRequests = Math.min(Math.max(1, settings.serpapiMaxPages), appConfig.limits.maxPagesHard);
   }
 
   if (criteria.mode === "boundary" && serializedSerp) {

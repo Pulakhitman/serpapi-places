@@ -522,7 +522,10 @@ export function DetailsPanel({
         setNote(saved?.note ?? "");
         if (result.source === "serpapi" && result.reviews.available && result.reviews.fetched > 0) {
           return api.reviews(placeId).then((page) => {
-            if (!cancelled) setReviews(page);
+            if (!cancelled) {
+              setReviews(page);
+              if (page.nextPageToken) setReviewPageState(page);
+            }
           }).catch((caught) => {
             if (!cancelled) setReviewsError(caught instanceof ApiError ? caught.message : "Could not load stored reviews.");
           });
@@ -638,7 +641,7 @@ export function DetailsPanel({
   const loadAvailableReviews = () => {
     if (!place || busyAction !== null) return;
     const id = place.id;
-    const firstPage = reviewPageState?.nextPageToken && reviewPageState.page < 20 ? reviewPageState.page + 1 : 1;
+    const firstPage = reviewPageState?.nextPageToken && reviewPageState.page < 40 ? reviewPageState.page + 1 : 1;
     const firstToken = firstPage > 1 ? reviewPageState?.nextPageToken ?? null : null;
     const controller = new AbortController();
     reviewAbortRef.current = controller;
@@ -653,7 +656,7 @@ export function DetailsPanel({
       let calls = 0;
       const seen = new Set<string>();
       try {
-        while (!reviewStopRef.current && batch === reviewBatchRef.current && calls < 5 && page <= 20) {
+        while (!reviewStopRef.current && batch === reviewBatchRef.current && calls < 5 && page <= 40) {
           if (token && seen.has(token)) {
             setReviewProgress("Stopped: the source repeated a page token. Stored reviews are preserved.");
             return;
@@ -669,7 +672,7 @@ export function DetailsPanel({
             setReviewProgress(`Stopped after ${calls} request${calls === 1 ? "" : "s"}; ${result.reviews.length} reviews stored.`);
             return;
           }
-          if (!result.hasNext || !result.nextPageToken || page === 20 || result.nextPageToken === token) {
+          if (!result.hasNext || !result.nextPageToken || page === 40 || result.nextPageToken === token) {
             setReviewProgress(`Stopped after ${calls} request${calls === 1 ? "" : "s"}; ${result.reviews.length} reviews stored. The source may not provide every review.`);
             return;
           }
@@ -796,6 +799,8 @@ export function DetailsPanel({
     <aside
       ref={panelRef}
       className="details-panel"
+      role="dialog"
+      aria-modal="true"
       aria-labelledby="details-title"
       tabIndex={-1}
     >
@@ -956,7 +961,7 @@ export function DetailsPanel({
                 </span>
                 <span className="detail-action__text">
                   <strong>Search nearby</strong>
-                  <small>Around this point</small>
+                  <small>Sets the center. You still need to run the search.</small>
                 </span>
               </button>
             </div>
@@ -1408,10 +1413,14 @@ export function DetailsPanel({
                   {reviews?.fetchedAt ? (
                     <p className="field__hint">Fetched {formatDateTime(reviews.fetchedAt)}.</p>
                   ) : null}
+                  <p className="field__hint">
+                    Each page uses one budgeted SerpApi request. A batch stops after 5 requests or page 40, whichever
+                    comes first. This cannot guarantee every review.
+                  </p>
                   <div className="button-row">
                     <button
                       type="button"
-                      className="button button--secondary button--small"
+                      className={`button button--small ${reviews?.reviews.length ? "button--secondary" : "button--primary"}`}
                       onClick={() => loadReviews(false)}
                       disabled={busyAction !== null}
                     >
@@ -1421,7 +1430,7 @@ export function DetailsPanel({
                           ? "Refresh first page (1 request)"
                           : "Load reviews (1 request)"}
                     </button>
-                    {reviewPageState?.hasNext && reviewPageState.nextPageToken && reviewPageState.page < 20 ? (
+                    {reviewPageState?.hasNext && reviewPageState.nextPageToken && reviewPageState.page < 40 ? (
                       <button
                         type="button"
                         className="button button--ghost button--small"
@@ -1436,21 +1445,17 @@ export function DetailsPanel({
                         Stop loading
                       </button>
                     ) : !reviewPageState ||
-                      (reviewPageState.hasNext && reviewPageState.nextPageToken && reviewPageState.page < 20) ? (
+                      (reviewPageState.hasNext && reviewPageState.nextPageToken && reviewPageState.page < 40) ? (
                       <button
                         type="button"
-                        className="button button--secondary button--small"
+                        className="button button--ghost button--small"
                         onClick={loadAvailableReviews}
                         disabled={busyAction !== null}
                       >
                         Load available pages (up to 5 requests)
                       </button>
                     ) : null}
-                  </div>
-                  <p className="field__hint">
-                    Each page uses one budgeted SerpApi request. A batch stops after 5 requests or page 20, whichever
-                    comes first; Stop waits for the current request. This cannot guarantee every review.
-                  </p>
+                    </div>
                 </>
               )}
             </section>

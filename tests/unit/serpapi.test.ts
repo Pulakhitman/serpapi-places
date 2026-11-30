@@ -442,6 +442,30 @@ describe("getSerpApiReviews", () => {
     expect(calledUrl).toContain("data_id=0x1%3A0x2");
   });
 
+  it("reads a next page token that is only present on the next URL", async () => {
+    mocked.mockResolvedValue({
+      status: 200,
+      headers: new Headers(),
+      data: {
+        reviews: [{ review_id: "r2", user: { name: "B" }, rating: 4, snippet: "Ok" }],
+        serpapi_pagination: {
+          next: "https://serpapi.com/search.json?engine=google_maps_reviews&next_page_token=from-url",
+        },
+      },
+    });
+    const result = await getSerpApiReviews({ data_id: "0x1:0x2" }, 1, null, config);
+    expect(result.hasNext).toBe(true);
+    expect(result.nextPageToken).toBe("from-url");
+  });
+
+  it("asks for the newest reviews so pagination can continue past the default sample", async () => {
+    mocked.mockResolvedValue({ status: 200, headers: new Headers(), data: { reviews: [] } });
+    await getSerpApiReviews({ data_id: "0x1:0x2" }, 1, null, config);
+    const calledUrl = String(mocked.mock.calls[0]?.[0]);
+    expect(calledUrl).toContain("sort_by=newestFirst");
+    expect(calledUrl).toContain("num=20");
+  });
+
   it("passes a next page token when provided", async () => {
     mocked.mockResolvedValue({
       status: 200,

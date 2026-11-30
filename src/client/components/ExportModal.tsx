@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Collection, ExportFormat, ExportJob, SavedPlaceSummary, SearchRun } from "../../shared/types.js";
 import { DEFAULT_EXPORT_FIELDS, EXPORT_FIELDS, RESTRICTED_EXPORT_FIELDS } from "../../shared/export-fields.js";
 import { api, ApiError, downloadExport } from "../api.js";
@@ -28,6 +28,15 @@ function jobTone(status: ExportJob["status"]): "ok" | "warn" | "error" | "busy" 
   if (status === "failed") return "error";
   if (status === "expired") return "warn";
   return "busy";
+}
+
+function jobStatusLabel(status: ExportJob["status"]): string {
+  if (status === "completed") return "Ready to download";
+  if (status === "queued") return "Queued";
+  if (status === "running") return "Building";
+  if (status === "failed") return "Failed";
+  if (status === "expired") return "Expired";
+  return status;
 }
 
 export function ExportModal({
@@ -137,7 +146,10 @@ export function ExportModal({
     });
   };
 
+  const jobsRef = useRef<HTMLElement>(null);
+
   const toggleSource = (source: string) => {
+    if (source === "serpapi" && !serpapiExportEnabled) return;
     setSources((current) =>
       current.includes(source) ? current.filter((item) => item !== source) : [...current, source],
     );
@@ -178,7 +190,8 @@ export function ExportModal({
           ? current.map((item) => (item.id === job.id ? job : item))
           : [job, ...current],
       );
-      onNotify("info", "Export queued. The worker builds it in the background.");
+      onNotify("info", "Export queued. Download it from Export history when it is ready.");
+      jobsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Could not queue the export.");
     } finally {
@@ -405,7 +418,8 @@ export function ExportModal({
             <label className="check">
               <input
                 type="checkbox"
-                checked={sources.includes("serpapi")}
+                checked={serpapiExportEnabled && sources.includes("serpapi")}
+                disabled={!serpapiExportEnabled}
                 onChange={() => toggleSource("serpapi")}
               />
               SerpApi Google Maps
@@ -497,12 +511,12 @@ export function ExportModal({
               (scope === "saved" ? savedPlaceIds.length === 0 : !scopeId)
             }
           >
-            {busy ? "Queuing…" : "Create export"}
+            {busy ? "Queuing…" : "Queue export"}
           </button>
         </div>
       </section>
 
-      <section className="export-jobs" aria-labelledby="export-jobs-heading">
+      <section ref={jobsRef} className="export-jobs" aria-labelledby="export-jobs-heading">
         <div className="export-jobs__heading">
           <h3 id="export-jobs-heading">Export history</h3>
           <span className="field__hint">{jobs.length} record{jobs.length === 1 ? "" : "s"}</span>
@@ -538,7 +552,7 @@ export function ExportModal({
                       </span>
                     ) : null}
                   </div>
-                  <Badge tone={jobTone(job.status)}>{job.status}</Badge>
+                  <Badge tone={jobTone(job.status)}>{jobStatusLabel(job.status)}</Badge>
                 </div>
                 <div className="job-item__actions">
                   {job.status === "completed" && job.downloadUrl ? (
